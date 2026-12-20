@@ -1,0 +1,109 @@
+# Test builds of the xray branch, for this fork only. Not part of the pull request.
+name: X-Ray test builds
+
+on:
+  push:
+    branches: [xray-build]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: xray-build
+  cancel-in-progress: true
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '20', cache: npm }
+      - run: npm install
+      - run: npm run build:web
+      - uses: actions/upload-artifact@v4
+        with:
+          name: litefin-xray-web
+          path: dist/web
+          if-no-files-found: error
+
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: windows, os: windows-latest }
+          - { name: linux, os: ubuntu-22.04 }
+          - { name: macos, os: macos-latest }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '20', cache: npm }
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with: { workspaces: './src-tauri -> target' }
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          dpkg -l | grep libunwind | awk '{print $2}' | xargs -r sudo apt-get purge -y || true
+          sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev patchelf libssl-dev build-essential curl \
+            libunwind-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev gstreamer1.0-plugins-base \
+            gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-tools libayatana-appindicator3-dev
+      - run: npm install
+      - run: npm run package:${{ matrix.name }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: litefin-xray-${{ matrix.name }}
+          path: |
+            *.exe
+            *.msi
+            *.deb
+            *.AppImage
+            *.rpm
+            *.dmg
+          if-no-files-found: error
+
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '20', cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: 'aarch64-linux-android,armv7-linux-androideabi' }
+      - uses: swatinem/rust-cache@v2
+        with: { workspaces: './src-tauri -> target' }
+      - name: Find the NDK
+        run: |
+          NDK=$(find "$ANDROID_HOME/ndk" -maxdepth 1 -mindepth 1 | sort -V | tail -n 1)
+          test -n "$NDK"
+          echo "NDK_HOME=$NDK" >> $GITHUB_ENV
+          echo "ANDROID_NDK_HOME=$NDK" >> $GITHUB_ENV
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null || true
+      # Kept between runs, so that a newer test build installs over an older one
+      - uses: actions/cache@v4
+        with:
+          path: src-tauri/gen/android/test.jks
+          key: xray-test-signing-key
+      - name: Sign with a throwaway test key
+        working-directory: src-tauri/gen/android
+        run: |
+          test -f test.jks || keytool -genkeypair -keystore test.jks -storepass testtest -keypass testtest \
+            -alias test -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=X-Ray test build"
+          printf 'storePassword=testtest\nkeyPassword=testtest\nkeyAlias=test\nstoreFile=test.jks\n' > keystore.properties
+      - run: npm install
+      - run: npx gulp syncVersion
+      - run: npx tauri android build --apk --split-per-abi --target aarch64 armv7
+      - run: node scripts/move-tauri-artifacts.js
+      - uses: actions/upload-artifact@v4
+        with:
+          name: litefin-xray-android
+          path: Litefin-*-Android-*.apk
+          if-no-files-found: error
