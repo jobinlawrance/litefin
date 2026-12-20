@@ -55,6 +55,15 @@ jobs:
             gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-tools libayatana-appindicator3-dev
       - run: npm install
       - run: npm run package:${{ matrix.name }}
+        env:
+          # Signs the Mac app without an Apple account. With no signature, macOS calls a downloaded app damaged.
+          APPLE_SIGNING_IDENTITY: '-'
+      - if: runner.os == 'macOS'
+        run: |
+          hdiutil attach -nobrowse -mountpoint "$RUNNER_TEMP/dmg" Litefin_*.dmg
+          codesign --verify --deep --strict --verbose=2 "$RUNNER_TEMP/dmg/Litefin.app"
+          codesign -dv "$RUNNER_TEMP/dmg/Litefin.app"
+          hdiutil detach "$RUNNER_TEMP/dmg"
       - uses: actions/upload-artifact@v4
         with:
           name: litefin-xray-${{ matrix.name }}
