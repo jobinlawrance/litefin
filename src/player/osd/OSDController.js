@@ -38,6 +38,9 @@ import { customHeaders } from '../../utils/CustomHeaders.js';
 import '../../styles/description-modal.css';
 
 const log = logger.create('OSDController');
+
+// Below this width the controls already fill an upright phone, so plugin buttons go beside the clock
+const NARROW_SCREEN = '(max-width: 480px)';
 const SEEK_HOLD_IDLE_MS = 300;
 const SEEK_HOLD_MAX_TICK_MS = 200;
 
@@ -511,6 +514,7 @@ export default class OSDController extends Component {
     }
 
     onBeforeDestroy() {
+        this._stopWatchingNarrowScreen();
         this._clearSeekState(false);
         document.removeEventListener('keyup', this._onSeekKeyUp, true);
 
@@ -1834,8 +1838,21 @@ export default class OSDController extends Component {
      * and re-enables the normal auto-hide timer.
      */
     restoreControlsFocus() {
+        // Someone browsing a plugin list stays on the same row of it when a prompt beside it hides
+        const focused = this._currentFocusRow === -1 ? this._getFocusedOverlayElement() : null;
+        const inPluginList = this._isInPluginList(focused);
+
         // Rebuild cache so the now-hidden widget buttons are removed
         this._cacheFocusableElements();
+
+        if (inPluginList && !this.upNextDialog?.isVisible) {
+            const idx = this._cachedOverlayRow.indexOf(focused);
+            if (idx !== -1) {
+                this._currentFocusIndex = idx;
+                this._updateFocus();
+                return;
+            }
+        }
 
         /*
          * ========================================================================
@@ -3398,39 +3415,81 @@ export default class OSDController extends Component {
         }
         if (direction === 'down') {
             this._currentFocusRow = buttonsBelow ? 2 : 1;
-            const playIdx = this._findActionIndex('togglePlay');
-            if (playIdx !== -1) this._currentFocusIndex = playIdx;
+            // Row 2 is the seekbar, which has no index
+            if (!buttonsBelow) {
+                const playIdx = this._findActionIndex('togglePlay');
+                if (playIdx !== -1) this._currentFocusIndex = playIdx;
+            }
             return true;
         }
         return false;
     }
 
     /**
-     * Add a plugin's button to the controls, after the subtitles button.
+     * Add a plugin's button to the controls, after the subtitles button, or at the end of the
+     * right-hand controls when there is none. On a narrow screen it goes beside the clock instead,
+     * and it moves when the screen turns.
      * Called by PluginWidgetHost.
      *
      * @param {HTMLElement} btn - Its data-action is the action given here
      * @param {string} action
      * @param {Function} onSelect
+     * @returns {boolean} Whether the button was added
      */
     addPluginButton(btn, action, onSelect) {
-        const subtitles = this._osdEl.querySelector('.osd-controls-right [data-action="subtitles"]');
-        if (!subtitles) return;
+        if (!this._osdEl?.querySelector('.osd-controls-right')) return false;
         this._pluginActions = this._pluginActions || {};
         this._pluginActions[action] = onSelect;
-        this._keepControlsFocus(() => subtitles.parentNode.insertBefore(btn, subtitles.nextSibling));
+        this._pluginButtons = this._pluginButtons || [];
+        this._pluginButtons.push(btn);
+        this._watchNarrowScreen();
+        this._placePluginButton(btn);
+        return true;
     }
 
     /** Remove a button added with addPluginButton(). */
     removePluginButton(btn, action) {
         if (this._pluginActions) delete this._pluginActions[action];
+        if (this._pluginButtons) this._pluginButtons = this._pluginButtons.filter((b) => b !== btn);
         this._keepControlsFocus(() => btn.parentNode?.removeChild(btn));
     }
 
-    /**
-     * The focus in the controls is an index, which adding or removing a button shifts.
-     * @private
-     */
+    /** @private */
+    _placePluginButton(btn) {
+        const header = this._narrowScreen?.matches ? this._osdEl.querySelector('.osd-header-right') : null;
+        const subtitles = this._osdEl.querySelector('.osd-controls-right [data-action="subtitles"]');
+        const right = this._osdEl.querySelector('.osd-controls-right');
+        this._keepControlsFocus(() => {
+            if (header) header.insertBefore(btn, header.firstChild);
+            else if (subtitles) subtitles.parentNode.insertBefore(btn, subtitles.nextSibling);
+            else right.appendChild(btn);
+        });
+    }
+
+    /** @private */
+    _placePluginButtons() {
+        (this._pluginButtons || []).forEach((btn) => this._placePluginButton(btn));
+    }
+
+    /** @private */
+    _watchNarrowScreen() {
+        if (this._narrowScreen || typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+        this._narrowScreen = window.matchMedia(NARROW_SCREEN);
+        this._onNarrowScreenChange = () => this._placePluginButtons();
+        // addListener for older TV browsers
+        if (this._narrowScreen.addEventListener) this._narrowScreen.addEventListener('change', this._onNarrowScreenChange);
+        else this._narrowScreen.addListener?.(this._onNarrowScreenChange);
+    }
+
+    /** @private */
+    _stopWatchingNarrowScreen() {
+        if (!this._narrowScreen) return;
+        if (this._narrowScreen.removeEventListener) {
+            this._narrowScreen.removeEventListener('change', this._onNarrowScreenChange);
+        } else this._narrowScreen.removeListener?.(this._onNarrowScreenChange);
+        this._narrowScreen = null;
+    }
+
     _keepControlsFocus(change) {
         const controls = this._getControls();
         const focused = controls[Math.min(this._currentFocusIndex, controls.length - 1)];
