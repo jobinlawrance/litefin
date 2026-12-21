@@ -189,3 +189,10 @@ html[data-low-vram='true'] .xray-person.focused .xray-photo {
 .xray-off:not(.focused):not(:focus) .xray-icon {
     opacity: 0.6;
 }
+
+/* On an upright phone the controls are already wider than the screen, and the button would push the audio button off it. */
+@media (max-width: 480px) {
+    .player-osd [data-action='plugin:xray:toggle'] {
+        display: none;
+    }
+}
