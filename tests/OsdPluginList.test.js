@@ -152,3 +152,48 @@ test('a plugin button goes at the end of the controls when there is no subtitles
         false
     );
 });
+
+test('on a narrow screen a plugin button goes beside the clock, and back when the screen turns', () => {
+    const osd = createOsd([]);
+    const place = () => ({ children: [], firstChild: null });
+    const header = place();
+    const right = place();
+    const subtitles = { parentNode: null, nextSibling: null };
+    const move = (btn, to) => {
+        btn.parentNode?.children.splice(btn.parentNode.children.indexOf(btn), 1);
+        to.children.push(btn);
+        btn.parentNode = to;
+    };
+    header.insertBefore = (btn) => move(btn, header);
+    header.removeChild = right.removeChild = (btn) => {
+        btn.parentNode.children.splice(btn.parentNode.children.indexOf(btn), 1);
+        btn.parentNode = null;
+    };
+    right.insertBefore = (btn) => move(btn, right);
+    subtitles.parentNode = right;
+    osd._osdEl = {
+        querySelector: (s) =>
+            ({
+                '.osd-header-right': header,
+                '.osd-controls-right': right,
+                '.osd-controls-right [data-action="subtitles"]': subtitles
+            })[s] || null
+    };
+    osd._config = {};
+    osd._findActionIndex = () => 0;
+    osd.controls = [];
+    osd._narrowScreen = { matches: true };
+
+    const button = { id: 'x' };
+    osd.addPluginButton(button, 'plugin:x', () => {});
+    assert.deepEqual(header.children, [button]);
+
+    osd._narrowScreen.matches = false;
+    osd._placePluginButtons();
+    assert.deepEqual([header.children, right.children], [[], [button]]);
+
+    osd.removePluginButton(button, 'plugin:x');
+    osd._narrowScreen.matches = true;
+    osd._placePluginButtons();
+    assert.deepEqual(header.children, []);
+});
