@@ -679,6 +679,8 @@ export default class OSDController extends Component {
                             <button class="osd-btn" id="osdFullscreenBtn" data-action="toggleFullscreen" tabindex="0" aria-label="${i18n.t('FullScreen') || 'Full Screen'}" title="${(i18n.t('FullScreen') || 'Full Screen') + ' (F)'}">${osdIcons.fullscreen}</button>
                             ` : ''}
                         </div>
+                        <!-- PROTOTYPE: on narrow screens the other buttons move into this menu -->
+                        <button class="osd-btn osd-more-btn" data-action="moreControls" tabindex="0" aria-label="More"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><circle cx="5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19" cy="12" r="2.2"/></svg></button>
                     </div>
 
                     <!-- Seekbar Container (below controls) -->
@@ -3453,6 +3455,69 @@ export default class OSDController extends Component {
      * The focus in the controls is an index, which adding or removing a button shifts.
      * @private
      */
+    /**
+     * PROTOTYPE: on narrow screens every button but previous, play/pause and next is hidden,
+     * and the "more" button lists them here.
+     * @private
+     */
+    _toggleMoreControls() {
+        const bottom = this._osdEl.querySelector('.osd-bottom');
+        let panel = bottom.querySelector('.osd-more-panel');
+        if (panel) {
+            panel.remove();
+            return;
+        }
+        const labels = {
+            previousChapter: 'Previous chapter',
+            rewind: 'Rewind',
+            fastForward: 'Forward',
+            nextChapter: 'Next chapter',
+            lock: 'Lock screen',
+            subtitles: 'Subtitles',
+            audio: 'Audio',
+            chapters: 'Chapters',
+            queue: 'Queue',
+            lyrics: 'Lyrics',
+            syncplay: 'SyncPlay',
+            description: 'Description',
+            favorite: 'Favorite',
+            settings: 'Settings',
+            toggleMute: 'Mute',
+            toggleFullscreen: 'Full screen',
+            'plugin:xray:toggle': 'X-Ray'
+        };
+        const buttons = [
+            ...this._osdEl.querySelectorAll('.osd-controls-left .osd-btn'),
+            ...this._osdEl.querySelectorAll('.osd-controls-right .osd-btn')
+        ].filter(
+            (btn) =>
+                !['previousTrack', 'togglePlay', 'nextTrack'].includes(btn.dataset.action) &&
+                !btn.classList.contains('hidden') &&
+                !btn.classList.contains('osd-btn-disabled')
+        );
+        panel = document.createElement('div');
+        panel.className = 'osd-more-panel';
+        for (const btn of buttons) {
+            const action = btn.dataset.action;
+            const row = document.createElement('div');
+            row.className = 'osd-more-row';
+            const icon = document.createElement('span');
+            icon.className = `osd-more-icon ${btn.className.replace('osd-btn', '')}`;
+            icon.innerHTML = btn.innerHTML;
+            const label = document.createElement('span');
+            label.textContent = labels[action] || btn.getAttribute('aria-label') || action;
+            row.append(icon, label);
+            row.addEventListener('click', (e) => {
+                e.stopPropagation();
+                panel.remove();
+                this._executeActionDirect(action);
+            });
+            panel.appendChild(row);
+        }
+        panel.addEventListener('click', (e) => e.stopPropagation());
+        bottom.appendChild(panel);
+    }
+
     _keepControlsFocus(change) {
         const controls = this._getControls();
         const focused = controls[Math.min(this._currentFocusIndex, controls.length - 1)];
@@ -3918,6 +3983,10 @@ export default class OSDController extends Component {
     }
 
     _executeActionDirect(action) {
+        if (action === 'moreControls') {
+            this._toggleMoreControls();
+            return;
+        }
         if (this._config.localPlayback && !['back','exit','togglePlay','rewind','fastForward','audio','subtitles','settings','playbackInfo'].includes(action)) return;
 
         if (action !== 'fastForward' && action !== 'rewind') {
