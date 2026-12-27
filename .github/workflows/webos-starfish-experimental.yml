@@ -174,16 +174,15 @@ jobs:
           )
       - name: Upload Starfish assets to GitHub Release
         if: (startsWith(github.ref, 'refs/tags/') || (inputs.tag_name || 'v2.13.0-xray.1') != '') && !cancelled()
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ (inputs.tag_name || 'v2.13.0-xray.1') || github.ref_name }}
-          prerelease: ${{ contains((inputs.tag_name || 'v2.13.0-xray.1') || github.ref_name, '-') }}
-          files: |
-            ${{ runner.temp }}/litefin-starfish-artifact/modern/*.ipk
-            ${{ runner.temp }}/litefin-starfish-artifact/normal/*.ipk
-            ${{ runner.temp }}/litefin-starfish-artifact/Litefin-*-webOS-Starfish-Experimental-Corresponding-Source-ARM32.zip
+        shell: bash
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          shopt -s nullglob
+          a="${{ runner.temp }}/litefin-starfish-artifact"
+          files=("$a"/modern/*.ipk "$a"/normal/*.ipk "$a"/Litefin-*-webOS-Starfish-Experimental-Corresponding-Source-ARM32.zip)
+          ls -la "${files[@]}"
+          gh release upload v2.13.0-xray.1 "${files[@]}" --clobber -R "$GITHUB_REPOSITORY"
       - name: Upload Modern IPK artifact (Non-Release Run)
         if: (!startsWith(github.ref, 'refs/tags/') && (inputs.tag_name || 'v2.13.0-xray.1') == '') && ((inputs.frontend || 'all') == 'all' || (inputs.frontend || 'all') == 'modern')
         uses: actions/upload-artifact@v4
