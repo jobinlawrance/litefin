@@ -297,6 +297,17 @@ jobs:
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
 
+      # Unofficial builds on a fork have no release key: sign with a throwaway one, so the APKs install at all.
+      - name: Throwaway signing key (forks without the release key)
+        if: env.KEYSTORE_BASE64 == ''
+        run: |
+          keytool -genkeypair -noprompt -keystore src-tauri/gen/android/Throwaway.jks -storepass throwaway -keypass throwaway \
+            -alias throwaway -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=Litefin unofficial build"
+          printf 'storePassword=throwaway\nkeyPassword=throwaway\nkeyAlias=throwaway\nstoreFile=Throwaway.jks\n' \
+            > src-tauri/gen/android/keystore.properties
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+
       # ------------------------------------------------------------------------
       # Step 10: Build Android Split-Per-ABI APKs (arm, arm64, x86, x86_64)
       # ------------------------------------------------------------------------
