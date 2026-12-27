@@ -33,7 +33,10 @@ jobs:
           set -eu
           ls -la *.wgt *.ipk Litefin.*.Plugin*.zip
           tag=v2.13.0-xray.1
-          gh release delete "$tag" --cleanup-tag --yes 2>/dev/null || true
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" *.wgt *.ipk Litefin.*.Plugin*.zip --clobber
+            exit 0
+          fi
           gh release create "$tag" --target "$GITHUB_SHA" --prerelease --latest=false \
             --title "Litefin 2.13.0 with the X-Ray detection fix (unofficial)" \
             --notes "Unofficial build of [Litefin 2.13.0](https://github.com/MoazSalem/litefin/releases/tag/v2.13.0) with one fix: it detects the [X-Ray](https://github.com/jobinlawrance/jellyfin-xray) server plugin again ([MoazSalem/litefin#751](https://github.com/MoazSalem/litefin/pull/751)). Nothing else is changed. Use it only until an official Litefin release includes the fix, then go back to the official one. The packages are unsigned, like the official TV builds." \

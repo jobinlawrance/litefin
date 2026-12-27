@@ -18,6 +18,7 @@ on:
         default: all
   # Only trigger automatically on release and pre-release version tags.
   push:
+    branches: [v2.13.0-xray]
     tags:
       - 'v*'
 
@@ -172,11 +173,11 @@ jobs:
             zip -rq "$OUTPUT/Litefin-$version-webOS-Starfish-Experimental-Corresponding-Source-ARM32.zip" .
           )
       - name: Upload Starfish assets to GitHub Release
-        if: (startsWith(github.ref, 'refs/tags/') || inputs.tag_name != '') && !cancelled()
+        if: (startsWith(github.ref, 'refs/tags/') || (inputs.tag_name || 'v2.13.0-xray.1') != '') && !cancelled()
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ inputs.tag_name || github.ref_name }}
-          prerelease: ${{ contains(inputs.tag_name || github.ref_name, '-') }}
+          tag_name: ${{ (inputs.tag_name || 'v2.13.0-xray.1') || github.ref_name }}
+          prerelease: ${{ contains((inputs.tag_name || 'v2.13.0-xray.1') || github.ref_name, '-') }}
           files: |
             ${{ runner.temp }}/litefin-starfish-artifact/modern/*.ipk
             ${{ runner.temp }}/litefin-starfish-artifact/normal/*.ipk
@@ -184,7 +185,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Upload Modern IPK artifact (Non-Release Run)
-        if: (!startsWith(github.ref, 'refs/tags/') && inputs.tag_name == '') && ((inputs.frontend || 'all') == 'all' || (inputs.frontend || 'all') == 'modern')
+        if: (!startsWith(github.ref, 'refs/tags/') && (inputs.tag_name || 'v2.13.0-xray.1') == '') && ((inputs.frontend || 'all') == 'all' || (inputs.frontend || 'all') == 'modern')
         uses: actions/upload-artifact@v4
         with:
           name: Litefin-Starfish-Experimental-Modern-ARM32
@@ -192,7 +193,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
       - name: Upload Normal IPK artifact (Non-Release Run)
-        if: (!startsWith(github.ref, 'refs/tags/') && inputs.tag_name == '') && ((inputs.frontend || 'all') == 'all' || (inputs.frontend || 'all') == 'normal')
+        if: (!startsWith(github.ref, 'refs/tags/') && (inputs.tag_name || 'v2.13.0-xray.1') == '') && ((inputs.frontend || 'all') == 'all' || (inputs.frontend || 'all') == 'normal')
         uses: actions/upload-artifact@v4
         with:
           name: Litefin-Starfish-Experimental-Normal-ARM32
@@ -200,7 +201,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
       - name: Upload Corresponding Source and Licenses artifact (Non-Release Run)
-        if: (!startsWith(github.ref, 'refs/tags/') && inputs.tag_name == '')
+        if: (!startsWith(github.ref, 'refs/tags/') && (inputs.tag_name || 'v2.13.0-xray.1') == '')
         uses: actions/upload-artifact@v4
         with:
           name: Litefin-Starfish-Experimental-Corresponding-Source-ARM32

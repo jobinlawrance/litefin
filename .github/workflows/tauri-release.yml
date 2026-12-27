@@ -37,6 +37,7 @@ on:
           - macos
           - android
   push:
+    branches: [v2.13.0-xray]
     tags:
       - 'v*'
   release:
@@ -171,10 +172,10 @@ jobs:
       # Step 8: Attach compiled desktop binaries to GitHub Release
       # ------------------------------------------------------------------------
       - name: Upload Binaries to GitHub Release
-        if: (github.event_name != 'workflow_dispatch' || inputs.platform == 'all' || !inputs.platform || inputs.platform == matrix.platform.id) && (github.event_name == 'release' || startsWith(github.ref, 'refs/tags/') || inputs.tag_name != '') && !cancelled()
+        if: (github.event_name != 'workflow_dispatch' || inputs.platform == 'all' || !inputs.platform || inputs.platform == matrix.platform.id) && (github.event_name == 'release' || startsWith(github.ref, 'refs/tags/') || (inputs.tag_name || 'v2.13.0-xray.1') != '') && !cancelled()
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.event.release.tag_name || inputs.tag_name || github.ref_name }}
+          tag_name: ${{ github.event.release.tag_name || (inputs.tag_name || 'v2.13.0-xray.1') || github.ref_name }}
           files: ${{ matrix.platform.artifacts }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -183,7 +184,7 @@ jobs:
       # Step 9: Save workflow artifacts for manual branch / pull-request runs
       # ------------------------------------------------------------------------
       - name: Upload Artifacts (Manual / Non-Release Run)
-        if: (github.event_name != 'workflow_dispatch' || inputs.platform == 'all' || !inputs.platform || inputs.platform == matrix.platform.id) && github.event_name == 'workflow_dispatch' && inputs.tag_name == ''
+        if: (github.event_name != 'workflow_dispatch' || inputs.platform == 'all' || !inputs.platform || inputs.platform == matrix.platform.id) && github.event_name == 'workflow_dispatch' && (inputs.tag_name || 'v2.13.0-xray.1') == ''
         uses: actions/upload-artifact@v4
         with:
           name: litefin-${{ matrix.platform.name }}
@@ -324,10 +325,10 @@ jobs:
       # Step 12: Attach compiled Android APK packages to GitHub Release
       # ------------------------------------------------------------------------
       - name: Upload Android APKs to GitHub Release
-        if: (github.event_name == 'release' || startsWith(github.ref, 'refs/tags/') || inputs.tag_name != '') && !cancelled()
+        if: (github.event_name == 'release' || startsWith(github.ref, 'refs/tags/') || (inputs.tag_name || 'v2.13.0-xray.1') != '') && !cancelled()
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.event.release.tag_name || inputs.tag_name || github.ref_name }}
+          tag_name: ${{ github.event.release.tag_name || (inputs.tag_name || 'v2.13.0-xray.1') || github.ref_name }}
           files: Litefin-*-Android-*.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -336,7 +337,7 @@ jobs:
       # Step 13: Save workflow artifacts for manual branch / pull-request runs
       # ------------------------------------------------------------------------
       - name: Upload Android Artifacts (Manual / Non-Release Run)
-        if: github.event_name == 'workflow_dispatch' && inputs.tag_name == ''
+        if: github.event_name == 'workflow_dispatch' && (inputs.tag_name || 'v2.13.0-xray.1') == ''
         uses: actions/upload-artifact@v4
         with:
           name: litefin-android-apks
